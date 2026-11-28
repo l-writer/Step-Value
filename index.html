@@ -703,7 +703,7 @@
         const inputEl = document.getElementById('input-access-code');
         const typedCode = inputEl ? inputEl.value.trim().toUpperCase() : '';
         const savedCode = (typeof localStorage !== 'undefined' ? (localStorage.getItem('sv_access_code') || '') : '').trim().toUpperCase();
-        const codeForRpc = typedCode || (appData.current_role === 'trainer' ? (appData?.trainer_profile?.master_pin || 'STEP878') : savedCode);
+        const codeForRpc = typedCode || (appData.current_role === 'trainer' ? (appData?.trainer_profile?.master_pin || 'GAZ') : savedCode);
 
         if (!codeForRpc) return;
 
@@ -2122,7 +2122,7 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
         current_student_id: null,
         booking_horizon_days: horizonDays,
         trainer_profile: {
-          master_pin: 'STEP878',
+          master_pin: 'GAZ',
           full_name: 'Степан',
           telegram_username: 'winnie_v1',
           telegram_id: 1873267246
@@ -2613,7 +2613,7 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
           const trainerTgId = Number(appData?.trainer_profile?.telegram_id || 0);
           if ((tgUser.id && trainerTgId && Number(tgUser.id) === trainerTgId) || (tgUsername && trainerUsername && tgUsername === trainerUsername)) {
             appData.current_role = 'trainer';
-            saveSessionToTelegramCloud('trainer', '', appData?.trainer_profile?.master_pin || 'STEP878');
+            saveSessionToTelegramCloud('trainer', '', appData?.trainer_profile?.master_pin || 'GAZ');
             return true;
           }
 
@@ -2674,10 +2674,10 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
         return;
       }
 
-      const expectedMasterPin = String(appData?.trainer_profile?.master_pin || 'STEP878').trim().toUpperCase();
+      const expectedMasterPin = String(appData?.trainer_profile?.master_pin || 'GAZ').trim().toUpperCase();
       const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
 
-      if (val === expectedMasterPin || val === 'STEP878') {
+      if (val === expectedMasterPin || val === 'GAZ') {
         triggerHaptic('success');
         appData.current_role = 'trainer';
         uiState.onboardingMode = null;
