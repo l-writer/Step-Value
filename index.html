@@ -1282,8 +1282,18 @@
           ? remainingSessions
           : Number(currentSt?.subscription?.remaining ?? 0);
 
-        if (effectiveRemaining <= 0) {
-          notifyUser('Закончились тренировки в абонементе! Обратитесь к тренеру.', 'error');
+        const existingBookingsCount = Array.isArray(currentSt?.active_bookings)
+          ? currentSt.active_bookings.filter(b => !String(b.id || '').startsWith('bk-temp-')).length
+          : 0;
+        const availableToBook = Math.max(0, effectiveRemaining - existingBookingsCount);
+
+        if (availableToBook <= 0) {
+          notifyUser(
+            effectiveRemaining <= 0
+              ? 'Закончились тренировки в абонементе! Обратитесь к тренеру.'
+              : 'Все оставшиеся тренировки уже забронированы!',
+            'error'
+          );
           return null;
         }
 
@@ -1306,37 +1316,10 @@
         if (bookError) throw bookError;
         const createdBooking = (insertedBookings && insertedBookings.length > 0) ? insertedBookings[0] : null;
 
-        const newUsedSessions = usedSessions + 1;
-        let updatedSub = sub ? { ...sub, used_sessions: newUsedSessions } : null;
-
-        if (sub?.id) {
-          const { data: updatedSubs, error: updateError } = await supabaseClient
-            .from('subscriptions')
-            .update({ used_sessions: newUsedSessions })
-            .eq('id', sub.id)
-            .select();
-
-          if (updateError) console.warn('Не удалось обновить subscriptions:', updateError);
-          if (updatedSubs && updatedSubs.length > 0) {
-            updatedSub = updatedSubs[0];
-          }
-        } else {
-          const { data: updatedSubs } = await supabaseClient
-            .from('subscriptions')
-            .update({ used_sessions: newUsedSessions })
-            .eq('student_id', userId)
-            .select();
-          if (updatedSubs && updatedSubs.length > 0) {
-            updatedSub = updatedSubs[0];
-          }
-        }
-
+        const updatedSub = sub || null;
         currentSubscription = updatedSub;
-        if (currentSt && currentSt.subscription) {
-          if (updatedSub && updatedSub.id) currentSt.subscription.id = updatedSub.id;
-          currentSt.subscription.used = newUsedSessions;
-          currentSt.subscription.used_sessions = newUsedSessions;
-          currentSt.subscription.remaining = Math.max(0, totalSessions - newUsedSessions);
+        if (currentSt && currentSt.subscription && updatedSub && updatedSub.id) {
+          currentSt.subscription.id = updatedSub.id;
         }
 
         return {
@@ -2228,12 +2211,13 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
 
     async function autoProcessCompletedBookings() {
       const now = new Date();
-      const expiredBookingIds = [];
       let changed = false;
 
       (appData.students || []).forEach(st => {
         if (!Array.isArray(st.active_bookings)) st.active_bookings = [];
         const remainingBookings = [];
+        let expiredCount = 0;
+
         st.active_bookings.forEach(bk => {
           let isExpired = false;
           if (bk.date && bk.time) {
@@ -2248,42 +2232,39 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
 
           if (isExpired) {
             releaseBookingEntryFromSchedule(st, bk);
-            if (bk.id && !String(bk.id).startsWith('bk-')) {
-              expiredBookingIds.push(bk.id);
-            }
+            expiredCount++;
             changed = true;
           } else {
             remainingBookings.push(bk);
           }
         });
+
         st.active_bookings = remainingBookings;
+
+        if (expiredCount > 0 && st.subscription) {
+          const total = Math.max(0, Number(st.subscription.total_sessions ?? st.subscription.total ?? 0));
+          const newUsed = Math.max(0, Number(st.subscription.used_sessions ?? st.subscription.used ?? 0)) + expiredCount;
+          st.subscription.used = newUsed;
+          st.subscription.used_sessions = newUsed;
+          st.subscription.remaining = Math.max(0, total - newUsed);
+        }
       });
 
       if (changed) {
         saveAppData();
         persistScheduleSlotsToSupabase();
-      }
 
-      Promise.resolve().then(async () => {
-        ensureSupabaseClient();
-        if (supabaseClient) {
-          try {
-            if (expiredBookingIds.length > 0) {
-              await supabaseClient
-                .from('bookings')
-                .update({ status: 'completed' })
-                .in('id', expiredBookingIds);
+        Promise.resolve().then(async () => {
+          ensureSupabaseClient();
+          if (supabaseClient) {
+            try {
+              await supabaseClient.rpc('complete_expired_bookings');
+            } catch (err) {
+              console.warn('Не удалось завершить прошедшие бронирования в Supabase:', err);
             }
-            await supabaseClient
-              .from('bookings')
-              .update({ status: 'completed' })
-              .lt('session_date', formatISO(getTodayDateObj()))
-              .eq('status', 'confirmed');
-          } catch (err) {
-            console.warn('Не удалось архивировать прошедшие бронирования в Supabase:', err);
           }
-        }
-      });
+        });
+      }
     }
 
     function getFallbackStudent(id = 'step-default', code = 'STEP-104') {
@@ -3047,26 +3028,28 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
           return;
         }
 
-        // ==================== НОВОЕ БРОНИРОВАНИЕ (Списание занятия) ====================
+        // ==================== НОВОЕ БРОНИРОВАНИЕ (Без списания — спишется после тренировки) ====================
         const activeStudent = getCurrentStudent() || student;
         if (!Array.isArray(activeStudent.active_bookings)) activeStudent.active_bookings = [];
-        
+
         const total = Math.max(0, Number(activeStudent.subscription?.total ?? 0));
         const currentUsed = Math.max(0, Number(activeStudent.subscription?.used ?? 0));
         const currentRem = Math.max(0, Number(activeStudent.subscription?.remaining !== undefined ? activeStudent.subscription?.remaining : (total - currentUsed)));
+        const activeCount = activeStudent.active_bookings.length;
+        const availableToBook = Math.max(0, currentRem - activeCount);
 
-        if (currentRem <= 0) {
-          showToast('Закончились тренировки в абонементе! Обновите абонемент для записи.', 'error');
+        if (availableToBook <= 0) {
+          showToast(
+            currentRem <= 0
+              ? 'Закончились тренировки в абонементе! Обновите абонемент для записи.'
+              : 'Все оставшиеся тренировки уже забронированы!',
+            'error'
+          );
           return;
         }
 
-        // Оптимистичный UI: списываем ровно 1 занятие локально
         const sessionDuration = activeStudent.session_duration || 60;
         const tempId = 'bk-temp-' + Date.now();
-        
-        activeStudent.subscription.used = currentUsed + 1;
-        activeStudent.subscription.used_sessions = currentUsed + 1;
-        activeStudent.subscription.remaining = Math.max(0, currentRem - 1);
 
         const hoursNeeded = Math.ceil(sessionDuration / 60);
         const targetDaySlots = appData.schedule_slots[isoDate] || [];
@@ -3112,7 +3095,10 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
           const result = await bookSession(isoDate, startTime);
           if (result && result.success) {
             const idx = activeStudent.active_bookings.findIndex(b => b.id === tempId);
-            if (idx !== -1) activeStudent.active_bookings[idx].id = result.booking.id;
+            if (idx !== -1 && result.booking && result.booking.id) {
+            activeStudent.active_bookings[idx].id = result.booking.id;
+            renderApp();
+          }
             
             // Фиксируем ID абонемента из базы и синхронизируем профиль и слоты
             if (result.sub && result.sub.id) {
@@ -3128,9 +3114,6 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
             // В случае сетевой ошибки возвращаем слот и занятие назад
             activeStudent.active_bookings = activeStudent.active_bookings.filter(b => b.id !== tempId);
             releaseBookingEntryFromSchedule(activeStudent, { date: isoDate, time: startTime, duration: sessionDuration });
-            activeStudent.subscription.used = currentUsed;
-            activeStudent.subscription.used_sessions = currentUsed;
-            activeStudent.subscription.remaining = currentRem;
             saveAppData();
             renderApp();
             showToast('Не удалось забронировать. Проверьте интернет.', 'error');
@@ -3154,28 +3137,19 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
     uiState.reschedulingBookingId = null;
   }
 
-  // 2. ВОЗВРАЩАЕМ ЗАНЯТИЕ НА БАЛАНС В UI
-  if (student.subscription) {
-    const total = Math.max(0, Number(student.subscription.total) || 0);
-    const used = Math.max(0, (Number(student.subscription.used) || 0) - 1);
-    student.subscription.used = used;
-    student.subscription.used_sessions = used;
-    student.subscription.remaining = Math.max(0, total - used);
-  }
-
   // ОПТИМИСТИЧНЫЙ UI: мгновенно сохраняем и перерисовываем
   saveAppData();
   triggerHaptic('warning');
-  showToast('Отмена брони... Занятие возвращено на баланс');
+  showToast('Запись отменена');
   const trainerName = escapeTgHtml(appData?.trainer_profile?.full_name || 'Степан');
   const studentName = escapeTgHtml(student.full_name || 'Ученик');
-  const balanceStr = student.subscription ? `${student.subscription.remaining} из ${student.subscription.total}` : 'обновлён';
+  const balanceStr = student.subscription ? `${student.subscription.remaining} из ${student.subscription.total}` : 'без изменений';
   const cancelHtml = buildTelegramEventCard({
     title: `❌ <b>Тренировка отменена</b>`,
     dateTimeLine: `${formatHumanDate(target.date)} • ${target.time}`,
     quoteLines: [
       `👤 ${studentName} • Тренер: ${trainerName}`,
-      `♻️ Занятие возвращено: ${balanceStr}`
+      `🎟 Остаток: ${balanceStr}`
     ]
   });
   sendTelegramClientNotification(student, cancelHtml, 'booking_notify');
@@ -3195,13 +3169,6 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
         }
         if (targetStudentUuid && target.date && target.time) {
           await supabaseClient.from('bookings').delete().eq('student_id', targetStudentUuid).eq('session_date', target.date).eq('session_time', target.time);
-        }
-
-        const subUuid = toValidUuidOrNull(student.subscription && student.subscription.id);
-        if (subUuid) {
-          await supabaseClient.from('subscriptions').update({ used_sessions: student.subscription.used }).eq('id', subUuid);
-        } else if (targetStudentUuid) {
-          await supabaseClient.from('subscriptions').update({ used_sessions: student.subscription.used }).eq('student_id', targetStudentUuid);
         }
 
         await Promise.all([
@@ -3334,7 +3301,7 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
                   <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
                   Активная запись (${activeBookings.length})
                 </span>
-                <span class="text-[11px] text-[#8B949E]">Остаток по абонементу: ${Math.max(0, sub.remaining)}</span>
+                <span class="text-[11px] text-[#8B949E]">Доступно для записи: <strong class="text-white">${Math.max(0, sub.remaining - activeBookings.length)}</strong></span>
               </div>
 
               <div class="space-y-2.5">
@@ -5458,18 +5425,11 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
           });
           st.active_bookings = st.active_bookings.filter(b => b.date !== isoDate);
         }
-        if (st.subscription) {
-          const total = Math.max(0, Number(st.subscription.total) || 0);
-          const used = Math.max(0, (Number(st.subscription.used) || 0) - 1);
-          st.subscription.used = used;
-          st.subscription.used_sessions = used;
-          st.subscription.remaining = Math.max(0, total - used);
-        }
       }
       // Оптимистичный UI: мгновенно обновляем интерфейс тренера
       renderApp();
       triggerHaptic('warning');
-      showToast(`Тренировка ${st ? st.full_name : ''} отменена. Занятие возвращено на баланс.`);
+      showToast(`Тренировка ${st ? st.full_name : ''} отменена.`);
       if (st) {
         const trainerName = escapeTgHtml(appData?.trainer_profile?.full_name || 'Степан');
         const studentName = escapeTgHtml(st.full_name || 'Ученик');
@@ -5503,15 +5463,6 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
               let delQ = supabaseClient.from('bookings').delete().eq('student_id', safeStudentUuid).eq('session_date', isoDate);
               if (startTime) delQ = delQ.eq('session_time', startTime);
               await delQ;
-            }
-
-            if (st && st.subscription) {
-              const subUuid = toValidUuidOrNull(st.subscription.id);
-              if (subUuid) {
-                await supabaseClient.from('subscriptions').update({ used_sessions: st.subscription.used }).eq('id', subUuid);
-              } else if (safeStudentUuid) {
-                await supabaseClient.from('subscriptions').update({ used_sessions: st.subscription.used }).eq('student_id', safeStudentUuid);
-              }
             }
 
             if (st) await persistStudentToSupabase(st);
