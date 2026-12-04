@@ -1287,16 +1287,6 @@
           : 0;
         const availableToBook = Math.max(0, effectiveRemaining - existingBookingsCount);
 
-        if (availableToBook <= 0) {
-          notifyUser(
-            effectiveRemaining <= 0
-              ? 'Закончились тренировки в абонементе! Обратитесь к тренеру.'
-              : 'Все оставшиеся тренировки уже забронированы!',
-            'error'
-          );
-          return null;
-        }
-
         const durationMinutes = Number(sub?.session_duration_minutes ?? currentSt?.session_duration ?? 60);
         const coachUuid = toValidUuidOrNull(currentSt?.coach_id || getCoachUuid());
         const bookingInsertPayload = {
@@ -3038,16 +3028,6 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
         const activeCount = activeStudent.active_bookings.length;
         const availableToBook = Math.max(0, currentRem - activeCount);
 
-        if (availableToBook <= 0) {
-          showToast(
-            currentRem <= 0
-              ? 'Закончились тренировки в абонементе! Обновите абонемент для записи.'
-              : 'Все оставшиеся тренировки уже забронированы!',
-            'error'
-          );
-          return;
-        }
-
         const sessionDuration = activeStudent.session_duration || 60;
         const tempId = 'bk-temp-' + Date.now();
 
@@ -3301,7 +3281,7 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
                   <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
                   Активная запись (${activeBookings.length})
                 </span>
-                <span class="text-[11px] text-[#8B949E]">Доступно для записи: <strong class="text-white">${Math.max(0, sub.remaining - activeBookings.length)}</strong></span>
+                <span class="text-[11px] text-[#8B949E]">${sub.remaining - activeBookings.length >= 0 ? `Доступно в блоке: <strong class="text-white">${sub.remaining - activeBookings.length}</strong>` : `В счёт след. блока: <strong class="text-amber-400">${activeBookings.length - sub.remaining}</strong>`}</span>
               </div>
 
               <div class="space-y-2.5">
