@@ -787,8 +787,25 @@
           });
         }
 
-        if (!isTrainerRpc && appData.schedule_slots && Array.isArray(bks)) {
-          bks.forEach(b => {
+        if (!isTrainerRpc && appData.schedule_slots) {
+          const todayFilterIso = formatISO(getTodayDateObj());
+          let allActiveBookings = Array.isArray(bks) ? [...bks] : [];
+
+          try {
+            const { data: globalBookings } = await supabaseClient
+              .from('bookings')
+              .select('student_id, session_date, session_time, duration_minutes, status')
+              .eq('status', 'confirmed')
+              .gte('session_date', todayFilterIso);
+
+            if (Array.isArray(globalBookings) && globalBookings.length > 0) {
+              allActiveBookings = globalBookings;
+            }
+          } catch (gbErr) {
+            console.warn('Не удалось загрузить общую сетку броней:', gbErr);
+          }
+
+          allActiveBookings.forEach(b => {
             if (!b || b.status === 'cancelled' || !b.session_date || !b.session_time) return;
             const dateKey = String(b.session_date).slice(0, 10);
             const timeKey = String(b.session_time).slice(0, 5);
@@ -804,6 +821,29 @@
               }
             }
           });
+
+          try {
+            const { data: closedDbSlots } = await supabaseClient
+              .from('schedule_slots')
+              .select('start_time, is_available')
+              .eq('is_available', false)
+              .gte('start_time', `${todayFilterIso}T00:00:00`);
+
+            if (Array.isArray(closedDbSlots)) {
+              closedDbSlots.forEach(row => {
+                const rawStart = String(row.start_time || '');
+                if (!rawStart.includes('T')) return;
+                const [dPart, tPart] = rawStart.split('T');
+                const hhmm = (tPart || '').slice(0, 5);
+                const daySlots = appData.schedule_slots[dPart];
+                if (!Array.isArray(daySlots)) return;
+                const slot = daySlots.find(s => String(s.time).slice(0, 5) === hhmm);
+                if (slot && !slot.booked_by) {
+                  slot.is_open = false;
+                }
+              });
+            }
+          } catch (csErr) {}
         }
 
         const subsMap = new Map();
