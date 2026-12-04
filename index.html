@@ -790,9 +790,11 @@
         if (!isTrainerRpc && appData.schedule_slots && Array.isArray(bks)) {
           bks.forEach(b => {
             if (!b || b.status === 'cancelled' || !b.session_date || !b.session_time) return;
-            const daySlots = appData.schedule_slots[b.session_date];
+            const dateKey = String(b.session_date).slice(0, 10);
+            const timeKey = String(b.session_time).slice(0, 5);
+            const daySlots = appData.schedule_slots[dateKey];
             if (!Array.isArray(daySlots)) return;
-            const startIdx = daySlots.findIndex(s => s.time === b.session_time);
+            const startIdx = daySlots.findIndex(s => String(s.time).slice(0, 5) === timeKey);
             if (startIdx === -1) return;
             const dur = Number(b.duration_minutes) || 60;
             const hoursNeeded = Math.max(1, Math.ceil(dur / 60));
