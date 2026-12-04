@@ -787,6 +787,23 @@
           });
         }
 
+        if (!isTrainerRpc && appData.schedule_slots && Array.isArray(bks)) {
+          bks.forEach(b => {
+            if (!b || b.status === 'cancelled' || !b.session_date || !b.session_time) return;
+            const daySlots = appData.schedule_slots[b.session_date];
+            if (!Array.isArray(daySlots)) return;
+            const startIdx = daySlots.findIndex(s => s.time === b.session_time);
+            if (startIdx === -1) return;
+            const dur = Number(b.duration_minutes) || 60;
+            const hoursNeeded = Math.max(1, Math.ceil(dur / 60));
+            for (let k = 0; k < hoursNeeded; k++) {
+              if (daySlots[startIdx + k]) {
+                daySlots[startIdx + k].booked_by = b.student_id || 'taken';
+              }
+            }
+          });
+        }
+
         const subsMap = new Map();
         subs.forEach(s => {
           if (!s.student_id) return;
