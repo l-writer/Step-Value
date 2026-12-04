@@ -702,7 +702,7 @@
       try {
         const inputEl = document.getElementById('input-access-code');
         const typedCode = inputEl ? inputEl.value.trim().toUpperCase() : '';
-        const savedCode = (typeof localStorage !== 'undefined' ? (localStorage.getItem('sv_access_code') || '') : '').trim().toUpperCase();
+        let savedCode = (typeof localStorage !== 'undefined' ? (localStorage.getItem('sv_access_code') || '') : '').trim().toUpperCase();
         const codeForRpc = typedCode || (appData.current_role === 'trainer' ? (appData?.trainer_profile?.master_pin || 'GAZ') : savedCode);
 
         if (!codeForRpc) return;
@@ -756,7 +756,7 @@
                         duration: Number(s.duration) || 60,
                         is_open: Boolean(s.is_open),
                         baseline_closed: s.baseline_closed !== undefined ? Boolean(s.baseline_closed) : !Boolean(s.is_open),
-                        booked_by: null
+                        booked_by: isTrainerRpc ? null : (s.booked_by || null)
                       }));
                 }
               });
@@ -779,7 +779,7 @@
           });
         }
 
-        if (appData.schedule_slots) {
+        if (isTrainerRpc && appData.schedule_slots) {
           Object.keys(appData.schedule_slots).forEach(dateKey => {
             (appData.schedule_slots[dateKey] || []).forEach(slot => {
               slot.booked_by = null;
