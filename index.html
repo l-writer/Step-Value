@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Тренер Степан — WINNIEFIT</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="./styles.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1333,34 +1333,6 @@
     }
   </script>
 
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-          },
-          colors: {
-            bgDeep: '#090C10',
-            bgDark: '#0D1117',
-            cardDark: '#161B22',
-            cardElevated: '#1F242C',
-            borderDark: '#30363D',
-            neonGreen: '#10B981',
-            limeGreen: '#22C55E',
-            cyberGreen: '#00E676',
-            ashText: '#8B949E',
-          },
-          boxShadow: {
-            neon: '0 0 15px rgba(16, 185, 129, 0.25)',
-            neonStrong: '0 0 22px rgba(0, 230, 118, 0.35)',
-          }
-        }
-      }
-    };
-  </script>
-
   <style>
     * {
       -webkit-tap-highlight-color: transparent;
@@ -1501,7 +1473,7 @@
       document.addEventListener('pointerdown', (e) => {
         const active = document.activeElement;
         if (active && isTextControl(active)) {
-          if (!active.contains(e.target) && !isTextControl(e.target) && !e.target.closest('#modal-backdrop')) {
+          if (!active.contains(e.target) && !isTextControl(e.target) && !e.target.closest('#modal-backdrop') && !e.target.closest('button, a, label')) {
             active.blur();
           }
         }
