@@ -3208,7 +3208,6 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
 
     function formatDurationLabel(mins) {
       if (mins === 60) return '1 час';
-      if (mins === 90) return '1.5 часа';
       if (mins === 120) return '2 часа';
       if (mins === 180) return '3 часа';
       return `${mins} мин`;
@@ -6869,7 +6868,6 @@ function copyInviteCode(code, name = '') {
       if (subScreen === 'management') {
         const durations = [
           { mins: 60, label: '1 час' },
-          { mins: 90, label: '1.5 часа' },
           { mins: 120, label: '2 часа' },
           { mins: 180, label: '3 часа' }
         ];
