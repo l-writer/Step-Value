@@ -2018,47 +2018,46 @@ const TELEGRAM_STORAGE_CONFIG = {
     let telegramUploadQueue = Promise.resolve();
 
 async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
-  // Ставим отправку в строгую очередь: следующий файл ждет окончания текущего
-  return new Promise((resolve, reject) => {
-    telegramUploadQueue = telegramUploadQueue.then(async () => {
-      try {
-        if (fileOrBlob && fileOrBlob.size > 50 * 1024 * 1024) {
-          showToast('После сжатия видео превышает лимит Telegram (50 МБ)', 'error');
-          throw new Error('После сжатия видео превышает лимит Telegram (50 МБ)');
-        }
+  const runTask = async () => {
+    if (!fileOrBlob) {
+      throw new Error('Файл видео не выбран');
+    }
+    if (fileOrBlob.size > 50 * 1024 * 1024) {
+      throw new Error('Видео превышает лимит Telegram (50 МБ)');
+    }
 
-        const formData = new FormData();
-        formData.append('chat_id', TELEGRAM_STORAGE_CONFIG.channelId);
-        const fileName = (fileOrBlob && fileOrBlob.name) ? fileOrBlob.name : 'workout_video.mp4';
-        formData.append('video', fileOrBlob, fileName);
-        if (captionText) {
-          formData.append('caption', captionText);
-        }
+    const formData = new FormData();
+    formData.append('chat_id', TELEGRAM_STORAGE_CONFIG.channelId);
+    const fileName = (fileOrBlob && fileOrBlob.name) ? fileOrBlob.name : 'workout_video.mp4';
+    formData.append('video', fileOrBlob, fileName);
+    if (captionText) {
+      formData.append('caption', captionText);
+    }
 
-        const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_STORAGE_CONFIG.botToken}/sendVideo`, {
-          method: 'POST',
-          body: formData
-        });
+    const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_STORAGE_CONFIG.botToken}/sendVideo`, {
+      method: 'POST',
+      body: formData
+    });
 
-        const result = await response.json();
-        if (!result.ok) {
-          throw new Error(result.description || 'Ошибка Telegram');
-        }
+    const result = await response.json();
+    if (!result.ok) {
+      throw new Error(result.description || 'Ошибка Telegram');
+    }
 
-        const videoObj = result.result.video || result.result.document || {};
-        const rawChannelId = String(TELEGRAM_STORAGE_CONFIG.channelId).replace(/^-100/, '');
-        const tgPostUrl = `https://t.me/c/${rawChannelId}/${result.result.message_id}`;
+    const videoObj = result.result.video || result.result.document || {};
+    const rawChannelId = String(TELEGRAM_STORAGE_CONFIG.channelId).replace(/^-100/, '');
+    const tgPostUrl = `https://t.me/c/${rawChannelId}/${result.result.message_id}`;
 
-        resolve({
-          file_id: videoObj ? videoObj.file_id : null,
-          message_id: result.result.message_id,
-          video_url: tgPostUrl
-        });
-      } catch (err) {
-        reject(err);
-      }
-    }).catch(reject);
-  });
+    return {
+      file_id: videoObj ? videoObj.file_id : null,
+      message_id: result.result.message_id,
+      video_url: tgPostUrl
+    };
+  };
+
+  const taskPromise = telegramUploadQueue.then(runTask, runTask);
+  telegramUploadQueue = taskPromise.catch(() => {});
+  return taskPromise;
 }
 
     async function handleReportPhotoUpload(event, recordType = 'weekly_photo') {
@@ -3554,7 +3553,8 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
     let exerciseUploadChain = Promise.resolve();
 
     async function handleExerciseVideoUpload(event, idx) {
-      const file = event.target.files && event.target.files[0];
+      const inputEl = event.target;
+      const file = inputEl && inputEl.files && inputEl.files[0];
       if (!file) return;
 
       syncDraftWorkoutFromDOM();
@@ -3562,33 +3562,26 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
       const d = uiState.draftWorkout;
       if (!d || !d.exercises || !d.exercises[idx]) return;
 
-      // Сразу отображаем статус ожидания в кнопке упражнения
+      const setStatus = (txt) => {
+        if (d.exercises && d.exercises[idx]) {
+          d.exercises[idx].upload_status = txt;
+        }
+        const lbl = document.getElementById(`ex-video-status-${idx}`);
+        if (lbl) lbl.textContent = txt;
+      };
+
       d.exercises[idx].is_uploading = true;
-      d.exercises[idx].upload_status = 'В очереди...';
+      setStatus('В очереди...');
       renderApp();
 
-      // Добавляем задачу в очередь без блокировки интерфейса
       exerciseUploadChain = exerciseUploadChain.then(async () => {
         try {
           if (!d.exercises || !d.exercises[idx]) return;
 
-          d.exercises[idx].upload_status = file.size > 45 * 1024 * 1024 ? 'Сжатие 720p...' : 'Загрузка...';
-          renderApp();
+          setStatus(file.size > 45 * 1024 * 1024 ? 'Сжатие 720p...' : 'Загрузка...');
+          const processedFile = await compressVideoFile(file, setStatus);
 
-          const processedFile = await compressVideoFile(file, (txt) => {
-            if (d.exercises && d.exercises[idx]) {
-              d.exercises[idx].upload_status = txt;
-              const lbl = document.getElementById(`ex-video-status-${idx}`);
-              if (lbl) lbl.innerText = txt;
-            }
-          });
-
-          if (d.exercises && d.exercises[idx]) {
-            d.exercises[idx].upload_status = 'Отправка...';
-            const lbl = document.getElementById(`ex-video-status-${idx}`);
-            if (lbl) lbl.innerText = 'Отправка...';
-          }
-
+          setStatus('Отправка...');
           const student = (typeof getCurrentStudent === 'function') ? getCurrentStudent() : null;
           const exName = (d.exercises && d.exercises[idx] && d.exercises[idx].name) ? d.exercises[idx].name : 'Упражнение';
           const caption = `🏋️ Подход: ${exName}\nУченик: ${student ? (student.full_name || student.name || '—') : '—'}`;
@@ -3623,16 +3616,10 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
             delete d.exercises[idx].is_uploading;
             delete d.exercises[idx].upload_status;
           }
+          if (inputEl) inputEl.value = '';
           renderApp();
         }
-      }).catch((err) => {
-        console.error('Сбой в цепочке загрузки видео:', err);
-        if (d.exercises && d.exercises[idx]) {
-          delete d.exercises[idx].is_uploading;
-          delete d.exercises[idx].upload_status;
-        }
-        renderApp();
-      });
+      }).catch(() => {});
     }
 
     function removeExerciseVideo(idx) {
