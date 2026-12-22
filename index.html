@@ -7641,7 +7641,7 @@ function renderCrmPulseSubtab() {
           <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5 flex flex-col items-center justify-center">
             <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Потенциал в работе</span>
             <div class="text-xl font-extrabold text-amber-400 mt-1">${crmFormatRub(pipelinePotential)}</div>
-            <span class="text-[10px] text-[#8B949E]">${activeLeads.length} открытых • прогноз ~${crmFormatRub(forecastFromFunnel)}</span>
+            <span class="text-[10px] text-[#8B949E] leading-tight mt-0.5">${activeLeads.length} открытых<br><span class="whitespace-nowrap">прогноз ~${crmFormatRub(forecastFromFunnel)}</span></span>
           </div>
           <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5 flex flex-col items-center justify-center">
             <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Закрыто из заявок</span>
