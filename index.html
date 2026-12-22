@@ -1130,7 +1130,7 @@
         appData.students = freshStudents;
         migrateLoadedData();
         saveAppData();
-        await autoProcessCompletedBookings();
+        autoProcessCompletedBookings();
         savedCode = (typeof localStorage !== 'undefined' ? (localStorage.getItem('sv_access_code') || '') : '').trim().toUpperCase();
         const savedId = (typeof localStorage !== 'undefined' ? (localStorage.getItem('sv_student_id') || '') : '').trim();
         if (appData.current_role === 'student') {
