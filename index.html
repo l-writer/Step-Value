@@ -6518,11 +6518,11 @@ function copyInviteCode(code, name = '') {
             ${workouts.length > 0 ? `
               <div class="grid grid-cols-2 gap-3">
                 ${workouts.map(w => `
-                  <button onclick="openTrainerStudentSubscreen('workout_detail', '${w.id}')" class="aspect-square text-left p-4 rounded-2xl bg-[#161B22] hover:bg-[#1F242C] border border-[#30363D] hover:border-[#00E676] flex flex-col justify-between transition group">
-                    <div>
-                      <span class="text-xs font-bold text-[#00E676] block">${w.date}</span>
-                      <h4 class="text-base font-extrabold text-white mt-1 group-hover:text-[#00E676] leading-snug">${w.title}</h4>
-                    </div>
+                  <button onclick="openTrainerStudentSubscreen('workout_detail', '${w.id}')" class="aspect-square text-left p-4 rounded-2xl bg-[#161B22] hover:bg-[#1F242C] border border-[#30363D] hover:border-[#00E676] flex flex-col justify-between overflow-hidden min-w-0 transition group">
+  <div class="min-w-0 w-full">
+    <span class="text-xs font-bold text-[#00E676] block">${w.date}</span>
+    <h4 class="text-sm font-extrabold text-white mt-1 group-hover:text-[#00E676] leading-snug break-words line-clamp-3">${w.title}</h4>
+  </div>
                     <div class="space-y-1">
                       <div class="text-xs font-semibold text-[#8B949E]">Упражнений: <strong class="text-white">${(w.exercises || []).length}</strong></div>
                       <div class="text-[10px] ${(w.trainer_comment || w.trainer_feedback || w.status === 'reviewed' || w.checked) ? 'text-[#10B981]' : 'text-[#8B949E]'} font-bold">
