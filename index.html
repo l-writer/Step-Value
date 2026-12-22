@@ -7206,15 +7206,15 @@ function copyInviteCode(code, name = '') {
       initReportChartsIfNeeded();
     }
 // ============================================================
-// WINNIEFIT — Изолированный модуль вкладки «CRM» (Бизнес) v2
+// WINNIEFIT — Изолированный модуль вкладки «CRM» (Бизнес) v4
 // ============================================================
 
 const CRM_STAGES = [
-  { id: 'first_touch', label: '1 касание', short: '1 касание', color: 'text-sky-400', bar: 'bg-sky-400', bg: 'bg-sky-500/15', border: 'border-sky-500/40' },
-  { id: 'presentation', label: 'Преза продукта', short: 'Преза', color: 'text-violet-400', bar: 'bg-violet-400', bg: 'bg-violet-500/15', border: 'border-violet-500/40' },
-  { id: 'in_progress', label: 'В обработке', short: 'В работе', color: 'text-amber-400', bar: 'bg-amber-400', bg: 'bg-amber-500/15', border: 'border-amber-500/40' },
-  { id: 'closed', label: 'Закрыт', short: 'Закрыт', color: 'text-[#00E676]', bar: 'bg-[#00E676]', bg: 'bg-[#00E676]/15', border: 'border-[#00E676]/40' },
-  { id: 'rejected', label: 'Отказ', short: 'Отказ', color: 'text-red-400', bar: 'bg-red-400', bg: 'bg-red-500/15', border: 'border-red-500/40' }
+  { id: 'first_touch', label: '1 касание', short: '1 касание', hex: '#38BDF8', bgHex: 'rgba(56,189,248,0.14)', borderHex: 'rgba(56,189,248,0.45)' },
+  { id: 'presentation', label: 'Преза продукта', short: 'Преза', hex: '#A78BFA', bgHex: 'rgba(167,139,250,0.14)', borderHex: 'rgba(167,139,250,0.45)' },
+  { id: 'in_progress', label: 'В обработке', short: 'В работе', hex: '#FBBF24', bgHex: 'rgba(251,191,36,0.14)', borderHex: 'rgba(251,191,36,0.45)' },
+  { id: 'closed', label: 'Закрыт', short: 'Закрыт', hex: '#00E676', bgHex: 'rgba(0,230,118,0.14)', borderHex: 'rgba(0,230,118,0.45)' },
+  { id: 'rejected', label: 'Отказ', short: 'Отказ', hex: '#F87171', bgHex: 'rgba(248,113,113,0.14)', borderHex: 'rgba(248,113,113,0.45)' }
 ];
 
 const CRM_PRODUCT_CHIPS = [
@@ -7222,6 +7222,13 @@ const CRM_PRODUCT_CHIPS = [
   'Ведение 12 тренировок',
   'Онлайн-ведение',
   'Разовая консультация'
+];
+
+const CRM_REJECT_REASONS = [
+  'Дорого',
+  'График',
+  'Подумает / пропал',
+  'Другое'
 ];
 
 const crmState = {
@@ -7258,6 +7265,15 @@ function crmDaysAgoLabel(isoStr) {
   if (diffDays <= 0) return 'сегодня';
   if (diffDays === 1) return 'вчера';
   return `${diffDays} дн. назад`;
+}
+
+function crmExtractRejectReason(notes) {
+  const m = String(notes || '').match(/\[Отказ:\s*([^\]]+)\]/i);
+  return m ? m[1].trim() : '';
+}
+
+function crmStripRejectReason(notes) {
+  return String(notes || '').replace(/\s*\[Отказ:\s*[^\]]+\]\s*/gi, ' ').trim();
 }
 
 async function loadCrmLeadsFromSupabase(force = false) {
@@ -7306,6 +7322,25 @@ function pickCrmProductChip(productName) {
   if (el) el.value = productName;
 }
 
+function toggleCrmRejectBlock(stageVal) {
+  const block = document.getElementById('crm-reject-reason-block');
+  if (!block) return;
+  if (stageVal === 'rejected') block.classList.remove('hidden');
+  else block.classList.add('hidden');
+}
+
+function pickCrmRejectReason(reason) {
+  triggerHaptic('light');
+  const hiddenEl = document.getElementById('crm-f-reject-reason');
+  if (hiddenEl) hiddenEl.value = reason;
+  document.querySelectorAll('.crm-reject-chip').forEach(btn => {
+    const isMatch = btn.getAttribute('data-reason') === reason;
+    btn.style.borderColor = isMatch ? 'rgba(248,113,113,0.85)' : '#30363D';
+    btn.style.backgroundColor = isMatch ? 'rgba(248,113,113,0.18)' : '#0D1117';
+    btn.style.color = isMatch ? '#F87171' : '#8B949E';
+  });
+}
+
 function convertCrmLeadToStudent(leadId) {
   const lead = crmState.leads.find(l => l.id === leadId);
   if (!lead) return;
@@ -7327,6 +7362,9 @@ function openCrmLeadModal(leadId = null) {
   triggerHaptic('light');
   const lead = leadId ? crmState.leads.find(l => l.id === leadId) : null;
   const isEdit = Boolean(lead);
+  const currentStage = lead?.stage || 'first_touch';
+  const currentReason = crmExtractRejectReason(lead?.notes || '');
+  const cleanNotes = crmStripRejectReason(lead?.notes || '');
 
   openModal(`
     <div class="space-y-3">
@@ -7349,9 +7387,25 @@ function openCrmLeadModal(leadId = null) {
         </div>
         <div>
           <label class="block text-[10px] font-semibold text-[#8B949E] mb-1">Этап воронки</label>
-          <select id="crm-f-stage" class="w-full bg-[#090C10] border border-[#30363D] focus:border-[#00E676] rounded-xl px-2.5 py-2 text-xs font-bold text-white outline-none">
-            ${CRM_STAGES.map(s => `<option value="${s.id}" ${(lead?.stage || 'first_touch') === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+          <select id="crm-f-stage" onchange="toggleCrmRejectBlock(this.value)" class="w-full bg-[#090C10] border border-[#30363D] focus:border-[#00E676] rounded-xl px-2.5 py-2 text-xs font-bold text-white outline-none">
+            ${CRM_STAGES.map(s => `<option value="${s.id}" ${currentStage === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
           </select>
+        </div>
+      </div>
+
+      <!-- Причина отказа: показывается только при этапе «Отказ» -->
+      <div id="crm-reject-reason-block" class="${currentStage === 'rejected' ? '' : 'hidden'} bg-[#0D1117] border border-[#30363D] rounded-xl p-2.5 space-y-1.5">
+        <label class="block text-[10px] font-bold" style="color: #F87171;">Причина отказа (1 тап, для статистики)</label>
+        <input id="crm-f-reject-reason" type="hidden" value="${crmEscape(currentReason)}" />
+        <div class="flex flex-wrap gap-1.5">
+          ${CRM_REJECT_REASONS.map(r => {
+            const active = currentReason === r;
+            return `
+              <button type="button" data-reason="${crmEscape(r)}" onclick="pickCrmRejectReason('${crmEscape(r)}')" class="crm-reject-chip px-2.5 py-1 rounded-lg border text-[10px] font-bold transition" style="border-color: ${active ? 'rgba(248,113,113,0.85)' : '#30363D'}; background-color: ${active ? 'rgba(248,113,113,0.18)' : '#0D1117'}; color: ${active ? '#F87171' : '#8B949E'};">
+                ${r}
+              </button>
+            `;
+          }).join('')}
         </div>
       </div>
 
@@ -7385,7 +7439,7 @@ function openCrmLeadModal(leadId = null) {
 
       <div>
         <label class="block text-[10px] font-semibold text-[#8B949E] mb-1">Комментарий</label>
-        <textarea id="crm-f-notes" rows="2" placeholder="Цель клиента, о чём договорились..." class="w-full bg-[#090C10] border border-[#30363D] focus:border-[#00E676] rounded-xl p-2.5 text-xs text-white outline-none resize-none">${crmEscape(lead?.notes || '')}</textarea>
+        <textarea id="crm-f-notes" rows="2" placeholder="Цель клиента, о чём договорились..." class="w-full bg-[#090C10] border border-[#30363D] focus:border-[#00E676] rounded-xl p-2.5 text-xs text-white outline-none resize-none">${crmEscape(cleanNotes)}</textarea>
       </div>
 
       <div class="flex gap-2 pt-1">
@@ -7409,15 +7463,22 @@ async function saveCrmLead(leadId = '') {
     return;
   }
 
+  const stageVal = document.getElementById('crm-f-stage')?.value || 'first_touch';
+  const rawNotes = crmStripRejectReason(document.getElementById('crm-f-notes')?.value || '');
+  const rejectReason = (document.getElementById('crm-f-reject-reason')?.value || '').trim();
+  const finalNotes = (stageVal === 'rejected' && rejectReason)
+    ? `${rawNotes}${rawNotes ? ' ' : ''}[Отказ: ${rejectReason}]`
+    : rawNotes;
+
   const payload = {
     full_name: fullName,
     contact: (document.getElementById('crm-f-contact')?.value || '').trim(),
-    stage: document.getElementById('crm-f-stage')?.value || 'first_touch',
+    stage: stageVal,
     product_name: (document.getElementById('crm-f-product')?.value || '').trim(),
     deal_amount: Number(document.getElementById('crm-f-amount')?.value) || 0,
     source: (document.getElementById('crm-f-source')?.value || '').trim(),
     next_contact_at: document.getElementById('crm-f-next')?.value || null,
-    notes: (document.getElementById('crm-f-notes')?.value || '').trim()
+    notes: finalNotes
   };
 
   try {
@@ -7495,7 +7556,7 @@ async function deleteCrmLead(leadId) {
   }
 }
 
-// ---------- 1. ПУЛЬС (Люди / Дедлайны по оплатам / Ликвидность) ----------
+// ---------- 1. ПУЛЬС (Чётко разделено: БАЗА vs ВОРОНКА) ----------
 function renderCrmPulseSubtab() {
   const students = Array.isArray(appData?.students) ? appData.students : [];
   const leads = crmState.leads || [];
@@ -7536,27 +7597,43 @@ function renderCrmPulseSubtab() {
 
   return `
     <div class="space-y-4 animate-fade">
-      <!-- 4 главные цифры -->
-      <div class="grid grid-cols-2 gap-2.5">
-        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
-          <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Активных клиентов</span>
-          <div class="text-xl font-extrabold text-white mt-1">${students.length}</div>
-          <span class="text-[10px] text-[#00E676]">+${activeLeads.length} новых в воронке</span>
+      <!-- Блок 1: ТОЛЬКО ДЕЙСТВУЮЩИЕ КЛИЕНТЫ (БЕЗ ЛИДОВ) -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#00E676]">Действующие клиенты (без лидов)</span>
+          <span class="text-[10px] text-[#8B949E]">Из базы учеников</span>
         </div>
-        <div class="bg-[#161B22] border border-[#10B981]/50 rounded-2xl p-3.5 shadow-neon">
-          <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Ликвидность (база)</span>
-          <div class="text-xl font-extrabold text-[#00E676] mt-1">${crmFormatRub(activeSubsLiquidity)}</div>
-          <span class="text-[10px] text-[#8B949E]">Сделки CRM: ${crmFormatRub(closedCrmSum)}</span>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
+            <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Активных в базе</span>
+            <div class="text-2xl font-extrabold text-white mt-1">${students.length}</div>
+            <span class="text-[10px] text-[#8B949E]">чел. с абонементом</span>
+          </div>
+          <div class="bg-[#161B22] border border-[#10B981]/50 rounded-2xl p-3.5 shadow-neon">
+            <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Сумма активных абонементов</span>
+            <div class="text-lg font-extrabold text-[#00E676] mt-1">${crmFormatRub(activeSubsLiquidity)}</div>
+            <span class="text-[10px] text-[#8B949E]">только база, без заявок</span>
+          </div>
         </div>
-        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
-          <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Потенциал воронки</span>
-          <div class="text-lg font-extrabold text-amber-400 mt-1">${crmFormatRub(pipelinePotential)}</div>
-          <span class="text-[10px] text-[#8B949E]">Ожидаемо ~${crmFormatRub(forecastFromFunnel)}</span>
+      </div>
+
+      <!-- Блок 2: ТОЛЬКО ВОРОНКА ЛИДОВ (БЕЗ БАЗЫ) -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Новые заявки / лиды (CRM)</span>
+          <span class="text-[10px] text-[#8B949E]">Всего в воронке: ${leads.length}</span>
         </div>
-        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
-          <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Конверсия воронки</span>
-          <div class="text-lg font-extrabold text-white mt-1">${Math.round(convRate * 100)}%</div>
-          <span class="text-[10px] text-[#8B949E]">Закрыто ${closedLeads.length} из ${leads.length} заявок</span>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
+            <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Потенциал в работе</span>
+            <div class="text-lg font-extrabold text-amber-400 mt-1">${crmFormatRub(pipelinePotential)}</div>
+            <span class="text-[10px] text-[#8B949E]">${activeLeads.length} открытых • прогноз ~${crmFormatRub(forecastFromFunnel)}</span>
+          </div>
+          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
+            <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Закрыто из заявок</span>
+            <div class="text-lg font-extrabold text-white mt-1">${crmFormatRub(closedCrmSum)}</div>
+            <span class="text-[10px] text-[#00E676]">${closedLeads.length} из ${leads.length} (${Math.round(convRate * 100)}%)</span>
+          </div>
         </div>
       </div>
 
@@ -7566,7 +7643,7 @@ function renderCrmPulseSubtab() {
           <div>
             <h3 class="text-xs font-bold uppercase tracking-wider text-[#00E676] flex items-center gap-1.5">
               <i data-lucide="calendar-clock" class="w-4 h-4"></i>
-              <span>Дедлайны по оплатам</span>
+              <span>Дедлайны по оплатам (база)</span>
             </h3>
             <p class="text-[10px] text-[#8B949E] mt-0.5">Светлой рамкой отмечены те, у кого ≤ 1 трен. или оплата ≤ 3 дн.</p>
           </div>
@@ -7576,11 +7653,11 @@ function renderCrmPulseSubtab() {
         ${paymentDeadlines.length > 0 ? paymentDeadlines.map(item => {
           const isCritical = item.rem <= 0 || item.daysUntil === 0;
           const isUrgent = isCritical || item.daysUntil <= 3 || item.rem <= 1;
-          const borderCls = isCritical
-            ? 'border-red-500/60 bg-red-950/15'
-            : (isUrgent ? 'border-amber-500/60 bg-amber-950/10' : 'border-[#30363D] bg-[#0D1117]');
+          const borderStyle = isCritical
+            ? 'border-color: rgba(248,113,113,0.7); background-color: rgba(127,29,29,0.18);'
+            : (isUrgent ? 'border-color: rgba(251,191,36,0.65); background-color: rgba(120,53,15,0.15);' : 'border-color: #30363D; background-color: #0D1117;');
           return `
-            <div onclick="uiState.trainerTab='students'; openTrainerStudentPage('${item.st.id}')" class="p-3 rounded-xl border ${borderCls} flex items-center justify-between gap-2 cursor-pointer hover:border-[#00E676] transition">
+            <div onclick="uiState.trainerTab='students'; openTrainerStudentPage('${item.st.id}')" style="${borderStyle}" class="p-3 rounded-xl border flex items-center justify-between gap-2 cursor-pointer hover:border-[#00E676] transition">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <span class="text-xs font-bold text-white truncate">${crmEscape(item.st.full_name)}</span>
@@ -7624,7 +7701,7 @@ function renderCrmPulseSubtab() {
   `;
 }
 
-// ---------- 2. ВОРОНКА (5 этапов + поиск + конверсия в ученика) ----------
+// ---------- 2. ВОРОНКА (ровные карточки + фикс лупы в поиске) ----------
 function renderCrmFunnelSubtab() {
   const leads = crmState.leads || [];
   const q = (crmState.searchQuery || '').trim().toLowerCase();
@@ -7642,8 +7719,8 @@ function renderCrmFunnelSubtab() {
     <div class="space-y-3 animate-fade">
       <div class="flex gap-2">
         <div class="relative flex-1">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-[#8B949E] absolute left-3 top-1/2 -translate-y-1/2"></i>
-          <input type="text" value="${crmEscape(crmState.searchQuery)}" oninput="handleCrmSearch(this.value)" placeholder="Поиск лида или продукта..." class="w-full bg-[#161B22] border border-[#30363D] focus:border-[#00E676] rounded-xl pl-8 pr-3 py-2.5 text-xs text-white outline-none" />
+          <i data-lucide="search" class="w-3.5 h-3.5 text-[#8B949E] pointer-events-none" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%);"></i>
+          <input type="text" value="${crmEscape(crmState.searchQuery)}" oninput="handleCrmSearch(this.value)" placeholder="Поиск лида или продукта..." style="padding-left: 34px;" class="w-full bg-[#161B22] border border-[#30363D] focus:border-[#00E676] rounded-xl pr-3 py-2.5 text-xs text-white outline-none" />
         </div>
         <button onclick="openCrmLeadModal()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#10B981] to-[#00E676] text-[#090C10] font-extrabold text-xs shadow-neon flex items-center gap-1.5 shrink-0 active:scale-95 transition">
           <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
@@ -7667,7 +7744,7 @@ function renderCrmFunnelSubtab() {
         }).join('')}
       </div>
 
-      <!-- Список лидов -->
+      <!-- Ровные карточки лидов -->
       <div class="space-y-2.5">
         ${filtered.length > 0 ? filtered.map(lead => {
           const meta = crmGetStageMeta(lead.stage);
@@ -7675,15 +7752,27 @@ function renderCrmFunnelSubtab() {
           return `
             <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5 space-y-2.5">
               <div class="flex items-start justify-between gap-2">
-                <div onclick="openCrmLeadModal('${lead.id}')" class="cursor-pointer min-w-0 flex-1">
+                <div onclick="openCrmLeadModal('${lead.id}')" class="cursor-pointer min-w-0 flex-1 space-y-1.5">
                   <div class="flex items-center gap-2 flex-wrap">
                     <h4 class="text-sm font-extrabold text-white truncate">${crmEscape(lead.full_name)}</h4>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${meta.bg} ${meta.color} border ${meta.border} shrink-0">${meta.label}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0" style="color: ${meta.hex}; background-color: ${meta.bgHex}; border-color: ${meta.borderHex};">${meta.label}</span>
                   </div>
-                  <div class="text-[11px] text-[#8B949E] mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    ${lead.product_name ? `<span class="flex items-center gap-1"><i data-lucide="package" class="w-3 h-3 text-[#8B949E]"></i><b class="text-white">${crmEscape(lead.product_name)}</b></span>` : ''}
-                    ${Number(lead.deal_amount) > 0 ? `<span class="flex items-center gap-1"><i data-lucide="banknote" class="w-3 h-3 text-[#00E676]"></i><b class="text-[#00E676]">${crmFormatRub(lead.deal_amount)}</b></span>` : ''}
-                    ${lead.source ? `<span class="flex items-center gap-1"><i data-lucide="compass" class="w-3 h-3 text-[#8B949E]"></i>${crmEscape(lead.source)}</span>` : ''}
+
+                  <!-- Фиксированные 2 ровные строки: всегда одинаково у всех лидов -->
+                  <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <span class="flex items-center gap-1 text-white font-semibold truncate">
+                      <i data-lucide="package" class="w-3 h-3 text-[#8B949E] shrink-0"></i>
+                      <span class="truncate">${crmEscape(lead.product_name || 'Без продукта')}</span>
+                    </span>
+                    <span class="font-extrabold text-[#00E676] shrink-0">${Number(lead.deal_amount) > 0 ? crmFormatRub(lead.deal_amount) : '—'}</span>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 text-[10px] text-[#8B949E]">
+                    <span class="flex items-center gap-1 truncate">
+                      <i data-lucide="compass" class="w-3 h-3 shrink-0"></i>
+                      <span class="truncate">${crmEscape(lead.source || 'Источник не указан')}</span>
+                    </span>
+                    <span class="shrink-0">${updatedAgo ? `Обновлён: ${updatedAgo}` : ''}</span>
                   </div>
                 </div>
                 ${lead.contact ? `
@@ -7709,8 +7798,6 @@ function renderCrmFunnelSubtab() {
                   </button>
                 `}
               </div>
-
-              ${updatedAgo ? `<div class="text-[9px] text-[#8B949E]/70 text-right">Обновлён: ${updatedAgo}</div>` : ''}
             </div>
           `;
         }).join('') : `
@@ -7723,18 +7810,67 @@ function renderCrmFunnelSubtab() {
   `;
 }
 
-// ---------- 3. СТАТИСТИКА (Цветные бары + средний чек + продукты + источники) ----------
+// ---------- 3. СТАТИСТИКА (Цветные бары + Юнит-экономика + Причины отказов) ----------
 function renderCrmStatsSubtab() {
+  const students = Array.isArray(appData?.students) ? appData.students : [];
   const leads = crmState.leads || [];
   const totalLeads = leads.length;
+  const activeLeads = leads.filter(l => l.stage !== 'closed' && l.stage !== 'rejected');
   const closedLeads = leads.filter(l => l.stage === 'closed');
   const rejectedLeads = leads.filter(l => l.stage === 'rejected');
-  const convPct = totalLeads > 0 ? Math.round((closedLeads.length / totalLeads) * 100) : 0;
+  const convRate = totalLeads > 0 ? (closedLeads.length / totalLeads) : 0;
+  const convPct = Math.round(convRate * 100);
 
   const closedRevenue = closedLeads.reduce((s, l) => s + (Number(l.deal_amount) || 0), 0);
   const avgCheck = closedLeads.length > 0 ? Math.round(closedRevenue / closedLeads.length) : 0;
   const lostSum = rejectedLeads.reduce((s, l) => s + (Number(l.deal_amount) || 0), 0);
 
+  // --- Юнит-экономика (спрятанная математика без лишних формул на экране) ---
+  let totalSubSum = 0;
+  let totalSubHours = 0;
+  students.forEach(st => {
+    const price = Number(st.price ?? st.subscription?.price ?? parseNumericRubles(st.subscription?.robokassa_sum)) || 0;
+    const totalSessions = Number(st.subscription?.total_sessions ?? st.subscription?.total ?? 0) || 0;
+    const durHours = (Number(st.session_duration) || 60) / 60;
+    if (price > 0 && totalSessions > 0 && durHours > 0) {
+      totalSubSum += price;
+      totalSubHours += totalSessions * durHours;
+    }
+  });
+  const avgHourlyRate = totalSubHours > 0 ? Math.round(totalSubSum / totalSubHours) : 0;
+
+  const pipelinePotential = activeLeads.reduce((sum, l) => sum + (Number(l.deal_amount) || 0), 0);
+  const forecastNextMonth = Math.round(totalSubSum + pipelinePotential * convRate);
+
+  // Узкое горлышко: этап с наибольшим числом открытых/отказных заявок
+  const countByStage = {
+    first_touch: leads.filter(l => l.stage === 'first_touch').length,
+    presentation: leads.filter(l => l.stage === 'presentation').length,
+    in_progress: leads.filter(l => l.stage === 'in_progress').length,
+    closed: closedLeads.length,
+    rejected: rejectedLeads.length
+  };
+  let bottleneckLabel = 'Недостаточно данных';
+  let bottleneckSub = 'Добавьте больше заявок';
+  if (totalLeads > 0) {
+    const activeStages = [
+      { label: '1 касание', cnt: countByStage.first_touch },
+      { label: 'Преза продукта', cnt: countByStage.presentation },
+      { label: 'В обработке', cnt: countByStage.in_progress }
+    ].sort((a, b) => b.cnt - a.cnt);
+    if (activeStages[0].cnt > 0) {
+      bottleneckLabel = activeStages[0].label;
+      bottleneckSub = `${activeStages[0].cnt} лид. ждут следующего шага`;
+    } else if (rejectedLeads.length > closedLeads.length) {
+      bottleneckLabel = 'Отказ';
+      bottleneckSub = 'Отказов больше, чем закрытых';
+    } else {
+      bottleneckLabel = 'Всё ровно';
+      bottleneckSub = 'Заявки доходят до оплаты';
+    }
+  }
+
+  // Продукты
   const productMap = new Map();
   leads.forEach(l => {
     const key = (l.product_name || 'Без продукта').trim();
@@ -7748,6 +7884,7 @@ function renderCrmStatsSubtab() {
   });
   const products = Array.from(productMap.values()).sort((a, b) => b.revenue - a.revenue || b.total - a.total);
 
+  // Источники
   const sourceMap = new Map();
   leads.forEach(l => {
     const key = (l.source || 'Не указан').trim();
@@ -7758,9 +7895,17 @@ function renderCrmStatsSubtab() {
   });
   const sources = Array.from(sourceMap.values()).sort((a, b) => b.total - a.total);
 
+  // Причины отказов
+  const reasonMap = new Map();
+  rejectedLeads.forEach(l => {
+    const r = crmExtractRejectReason(l.notes) || 'Не указана';
+    reasonMap.set(r, (reasonMap.get(r) || 0) + 1);
+  });
+  const reasons = Array.from(reasonMap.entries()).sort((a, b) => b[1] - a[1]);
+
   return `
     <div class="space-y-4 animate-fade">
-      <!-- Финансовые итоги воронки -->
+      <!-- Финансовые итоги ТОЛЬКО по воронке лидов -->
       <div class="grid grid-cols-3 gap-2 text-center">
         <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3">
           <div class="text-[9px] font-bold uppercase text-[#8B949E]">Средний чек</div>
@@ -7776,30 +7921,67 @@ function renderCrmStatsSubtab() {
         </div>
       </div>
 
-      <!-- Цветная воронка по этапам -->
+      <!-- Юнит-экономика (база + воронка) -->
+      <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-[#00E676]">Юнит-экономика</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-3 rounded-xl bg-[#0D1117] border border-[#30363D]">
+            <div class="text-[10px] text-[#8B949E]">Цена 1 часа в зале</div>
+            <div class="text-base font-extrabold text-[#00E676] mt-0.5">${avgHourlyRate > 0 ? crmFormatRub(avgHourlyRate) : '—'}</div>
+            <div class="text-[9px] text-[#8B949E] mt-0.5">в среднем по базе</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0D1117] border border-[#30363D]">
+            <div class="text-[10px] text-[#8B949E]">Прогноз на месяц</div>
+            <div class="text-base font-extrabold text-white mt-0.5">${crmFormatRub(forecastNextMonth)}</div>
+            <div class="text-[9px] text-[#8B949E] mt-0.5">база + воронка × ${convPct}%</div>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#0D1117] border border-[#30363D] flex items-center justify-between text-xs">
+          <span class="text-[#8B949E]">Узкое горлышко воронки</span>
+          <div class="text-right">
+            <div class="font-bold text-amber-400">${bottleneckLabel}</div>
+            <div class="text-[9px] text-[#8B949E]">${bottleneckSub}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Цветная воронка по этапам (каждый цвет через inline HEX) -->
       <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-bold uppercase tracking-wider text-[#00E676]">Стата заявок по этапам</h3>
-          <span class="text-[11px] text-[#8B949E]">Всего: ${totalLeads}</span>
+          <span class="text-[11px] text-[#8B949E]">Всего лидов: ${totalLeads}</span>
         </div>
         <div class="space-y-2.5">
           ${CRM_STAGES.map(st => {
-            const count = leads.filter(l => l.stage === st.id).length;
+            const count = countByStage[st.id] || 0;
             const pct = totalLeads > 0 ? Math.round((count / totalLeads) * 100) : 0;
             return `
               <div class="space-y-1">
                 <div class="flex justify-between text-[11px]">
-                  <span class="font-semibold ${st.color}">${st.label}</span>
+                  <span class="font-semibold" style="color: ${st.hex};">${st.label}</span>
                   <span class="text-white font-bold">${count} <span class="text-[#8B949E]">(${pct}%)</span></span>
                 </div>
                 <div class="w-full h-2.5 bg-[#090C10] rounded-full overflow-hidden border border-[#30363D]/60">
-                  <div class="h-full ${st.bar} rounded-full transition-all duration-300" style="width: ${pct}%;"></div>
+                  <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background-color: ${st.hex};"></div>
                 </div>
               </div>
             `;
           }).join('')}
         </div>
       </div>
+
+      <!-- Причины отказов (если есть отказы) -->
+      ${reasons.length > 0 ? `
+        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: #F87171;">Причины отказов</h3>
+          ${reasons.map(([label, cnt]) => `
+            <div class="p-2.5 rounded-xl bg-[#0D1117] border border-[#30363D] flex items-center justify-between text-xs">
+              <span class="font-bold text-white">${crmEscape(label)}</span>
+              <span class="font-extrabold" style="color: #F87171;">${cnt}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
 
       <!-- Что продаёт (продукты) -->
       <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-4 space-y-2.5">
@@ -7857,7 +8039,6 @@ function renderTrainerCrmTab() {
     </div>
   `;
 }
-
     window.addEventListener('DOMContentLoaded', async () => {
       initTelegramSDK();
       initTapToDismissKeyboard();
