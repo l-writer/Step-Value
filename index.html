@@ -7617,15 +7617,15 @@ function renderCrmPulseSubtab() {
           <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#00E676]">Действующие клиенты (без лидов)</span>
           <span class="text-[10px] text-[#8B949E]">Из базы учеников</span>
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
+        <div class="grid grid-cols-2 gap-2.5 text-center">
+          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5 flex flex-col items-center justify-center">
             <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Активных в базе</span>
             <div class="text-2xl font-extrabold text-white mt-1">${students.length}</div>
             <span class="text-[10px] text-[#8B949E]">чел. с абонементом</span>
           </div>
-          <div class="bg-[#161B22] border border-[#10B981]/50 rounded-2xl p-3.5 shadow-neon">
+          <div class="bg-[#161B22] border border-[#10B981]/50 rounded-2xl p-3.5 shadow-neon flex flex-col items-center justify-center">
             <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Сумма активных абонементов</span>
-            <div class="text-lg font-extrabold text-[#00E676] mt-1">${crmFormatRub(activeSubsLiquidity)}</div>
+            <div class="text-xl font-extrabold text-[#00E676] mt-1">${crmFormatRub(activeSubsLiquidity)}</div>
             <span class="text-[10px] text-[#8B949E]">только база, без заявок</span>
           </div>
         </div>
@@ -7637,15 +7637,15 @@ function renderCrmPulseSubtab() {
           <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Новые заявки / лиды (CRM)</span>
           <span class="text-[10px] text-[#8B949E]">Всего в воронке: ${leads.length}</span>
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
+        <div class="grid grid-cols-2 gap-2.5 text-center">
+          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5 flex flex-col items-center justify-center">
             <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Потенциал в работе</span>
-            <div class="text-lg font-extrabold text-amber-400 mt-1">${crmFormatRub(pipelinePotential)}</div>
+            <div class="text-xl font-extrabold text-amber-400 mt-1">${crmFormatRub(pipelinePotential)}</div>
             <span class="text-[10px] text-[#8B949E]">${activeLeads.length} открытых • прогноз ~${crmFormatRub(forecastFromFunnel)}</span>
           </div>
-          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5">
+          <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3.5 flex flex-col items-center justify-center">
             <span class="text-[10px] font-bold uppercase text-[#8B949E] block">Закрыто из заявок</span>
-            <div class="text-lg font-extrabold text-white mt-1">${crmFormatRub(closedCrmSum)}</div>
+            <div class="text-xl font-extrabold text-white mt-1">${crmFormatRub(closedCrmSum)}</div>
             <span class="text-[10px] text-[#00E676]">${closedLeads.length} из ${leads.length} (${Math.round(convRate * 100)}%)</span>
           </div>
         </div>
@@ -7658,11 +7658,6 @@ function renderCrmPulseSubtab() {
             <i data-lucide="bell-ring" class="w-4 h-4"></i>
             <span>Пора написать лидам (${scheduledLeads.length})</span>
           </h3>
-        </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#8B949E] pb-1 border-b border-[#30363D]/60">
-          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#F87171;"></span>Сегодня / просрочено</span>
-          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#FBBF24;"></span>Завтра</span>
-          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#30363D]"></span>2+ дня</span>
         </div>
 
         ${scheduledLeads.length > 0 ? scheduledLeads.map(l => {
@@ -7719,7 +7714,7 @@ function renderCrmFunnelSubtab() {
       <div class="flex gap-2">
         <div class="relative flex-1">
           <i data-lucide="search" class="w-3.5 h-3.5 text-[#8B949E] pointer-events-none" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%);"></i>
-          <input type="text" value="${crmEscape(crmState.searchQuery)}" oninput="handleCrmSearch(this.value)" placeholder="Поиск лида или продукта..." style="padding-left: 34px;" class="w-full bg-[#161B22] border border-[#30363D] focus:border-[#00E676] rounded-xl pr-3 py-2.5 text-xs text-white outline-none" />
+          <input type="text" value="${crmEscape(crmState.searchQuery)}" oninput="handleCrmSearch(this.value)" placeholder="Поиск лида..." style="padding-left: 34px;" class="w-full bg-[#161B22] border border-[#30363D] focus:border-[#00E676] rounded-xl pr-3 py-2.5 text-xs text-white outline-none" />
         </div>
         <button onclick="openCrmLeadModal()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#10B981] to-[#00E676] text-[#090C10] font-extrabold text-xs shadow-neon flex items-center gap-1.5 shrink-0 active:scale-95 transition">
           <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
@@ -7901,20 +7896,20 @@ function renderCrmStatsSubtab() {
     <div class="space-y-4 animate-fade">
       <!-- 3 главные цифры -->
       <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3">
-          <div class="text-[9px] font-bold uppercase text-[#8B949E]">Средний чек</div>
-          <div class="text-sm font-extrabold text-[#00E676] mt-1">${crmFormatRub(avgCheckAll)}</div>
-          <div class="text-[8px] text-[#8B949E] mt-0.5">база + закрытые</div>
+        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3 flex flex-col items-center justify-center">
+          <div class="text-[10px] font-bold uppercase text-[#8B949E]">Средний чек</div>
+          <div class="text-base font-extrabold text-[#00E676] mt-1 whitespace-nowrap">${crmFormatRub(avgCheckAll)}</div>
+          <div class="text-[10px] text-[#8B949E] mt-0.5 whitespace-nowrap">база + CRM</div>
         </div>
-        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3">
-          <div class="text-[9px] font-bold uppercase text-[#8B949E]">Конверсия</div>
-          <div class="text-sm font-extrabold text-white mt-1">${convPct}%</div>
-          <div class="text-[8px] text-[#8B949E] mt-0.5">по лидам</div>
+        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3 flex flex-col items-center justify-center">
+          <div class="text-[10px] font-bold uppercase text-[#8B949E]">Конверсия</div>
+          <div class="text-base font-extrabold text-white mt-1 whitespace-nowrap">${convPct}%</div>
+          <div class="text-[10px] text-[#8B949E] mt-0.5 whitespace-nowrap">по лидам</div>
         </div>
-        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3">
-          <div class="text-[9px] font-bold uppercase text-[#8B949E]">В отказах</div>
-          <div class="text-sm font-extrabold text-red-400 mt-1">${crmFormatRub(lostSum)}</div>
-          <div class="text-[8px] text-[#8B949E] mt-0.5">по лидам</div>
+        <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3 flex flex-col items-center justify-center">
+          <div class="text-[10px] font-bold uppercase text-[#8B949E]">В отказах</div>
+          <div class="text-base font-extrabold text-red-400 mt-1 whitespace-nowrap">${crmFormatRub(lostSum)}</div>
+          <div class="text-[10px] text-[#8B949E] mt-0.5 whitespace-nowrap">по лидам</div>
         </div>
       </div>
 
