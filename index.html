@@ -7823,10 +7823,8 @@ function renderCrmStatsSubtab() {
   });
   const avgHourlyRate = totalSubHours > 0 ? Math.round(totalSubSum / totalSubHours) : 0;
 
-  // Средний чек по ВСЕМ (действующие абонементы + закрытые сделки CRM)
-  const closedRevenue = closedLeads.reduce((s, l) => s + (Number(l.deal_amount) || 0), 0);
-  const totalPayingCount = students.length + closedLeads.length;
-  const avgCheckAll = totalPayingCount > 0 ? Math.round((totalSubSum + closedRevenue) / totalPayingCount) : 0;
+  // Средний чек строго по действующей базе (без двойного учёта закрытых лидов)
+  const avgCheckAll = students.length > 0 ? Math.round(totalSubSum / students.length) : 0;
   const lostSum = rejectedLeads.reduce((s, l) => s + (Number(l.deal_amount) || 0), 0);
 
   const pipelinePotential = activeLeads.reduce((sum, l) => sum + (Number(l.deal_amount) || 0), 0);
@@ -7899,7 +7897,7 @@ function renderCrmStatsSubtab() {
         <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3 flex flex-col items-center justify-center">
           <div class="text-[10px] font-bold uppercase text-[#8B949E]">Средний чек</div>
           <div class="text-base font-extrabold text-[#00E676] mt-1 whitespace-nowrap">${crmFormatRub(avgCheckAll)}</div>
-          <div class="text-[10px] text-[#8B949E] mt-0.5 whitespace-nowrap">база + CRM</div>
+          <div class="text-[10px] text-[#8B949E] mt-0.5 whitespace-nowrap">по базе</div>
         </div>
         <div class="bg-[#161B22] border border-[#30363D] rounded-2xl p-3 flex flex-col items-center justify-center">
           <div class="text-[10px] font-bold uppercase text-[#8B949E]">Конверсия</div>
