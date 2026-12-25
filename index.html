@@ -694,9 +694,16 @@
     }
 
     async function syncAllStudentsFromSupabase() {
+      const shouldShowLoader = !Array.isArray(appData?.students) || appData.students.length === 0;
+      if (shouldShowLoader && typeof uiState !== 'undefined') {
+        uiState.isDataSyncing = true;
+        if (typeof renderApp === 'function') renderApp();
+      }
       await waitForSupabaseClient();
       if (!supabaseClient) {
         console.warn('syncAllStudentsFromSupabase: клиент Supabase не готов');
+        if (typeof uiState !== 'undefined') uiState.isDataSyncing = false;
+        if (typeof renderApp === 'function') renderApp();
         return;
       }
       try {
@@ -1151,9 +1158,13 @@
           const bySavedCode = savedCode ? appData.students.find(s => String(s.access_code || '').toUpperCase() === savedCode) : null;
           appData.current_student_id = bySavedCode ? bySavedCode.id : null;
         }
-        renderApp();
-      } catch (err) {
+        } catch (err) {
         console.warn('Ошибка синхронизации студентов из Supabase:', err);
+      } finally {
+        if (typeof uiState !== 'undefined') {
+          uiState.isDataSyncing = false;
+        }
+        renderApp();
       }
     }
 
@@ -2137,6 +2148,7 @@ async function uploadVideoMediaToTelegram(fileOrBlob, captionText = '') {
     let appState = null;
 
     const uiState = {
+      isDataSyncing: false,
       selectedStudentId: null,
       onboardingMode: null,
       studentTab: 'booking',
@@ -7069,7 +7081,7 @@ function copyInviteCode(code, name = '') {
     // П.13: Очистка таббара тренера (чистые подписи «Расписание» и «Подопечные» без «1.» и «2.»)
     function renderBottomTabBar() {
       const nav = document.getElementById('app-tabbar');
-      if (!appData.current_role || (appData.current_role === 'student' && uiState.workoutEditorOpen)) {
+      if (!appData.current_role || uiState.isDataSyncing || (appData.current_role === 'student' && uiState.workoutEditorOpen)) {
         nav.classList.add('hidden');
         nav.innerHTML = '';
         return;
@@ -7167,7 +7179,21 @@ function copyInviteCode(code, name = '') {
       renderBottomTabBar();
 
       const main = document.getElementById('app-main');
-      if (!appData.current_role) {
+      if (uiState.isDataSyncing && appData.current_role) {
+        main.innerHTML = `
+          <div class="min-h-[75vh] flex flex-col items-center justify-center gap-5 animate-fade px-6 text-center">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 86" class="w-full max-w-[180px] h-auto" aria-label="WINNIEFIT">
+              <ellipse cx="120" cy="43" rx="112" ry="35" fill="none" stroke="#00E676" stroke-width="4.5" />
+              <text x="120" y="53" text-anchor="middle" fill="#00E676" font-family="Inter, -apple-system, sans-serif" font-size="30" font-weight="900" font-style="italic" letter-spacing="0.8">WINNIEFIT</text>
+            </svg>
+            <div class="w-8 h-8 rounded-full border-2 border-[#30363D] border-t-[#00E676] animate-spin"></div>
+            <div class="space-y-1">
+              <div class="text-sm font-extrabold text-white">Подгружаем данные...</div>
+              <div class="text-[11px] text-[#8B949E]">Синхронизация с базой</div>
+            </div>
+          </div>
+        `;
+      } else if (!appData.current_role) {
         main.innerHTML = renderOnboardingScreen();
       } else if (appData.current_role === 'student') {
         const activeStudentForRoute = getCurrentStudent();
