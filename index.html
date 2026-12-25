@@ -1462,6 +1462,10 @@
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
+    @keyframes spinLoader {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
     .animate-fade {
       animation: fadeIn 0.2s ease-out forwards;
     }
@@ -7186,7 +7190,7 @@ function copyInviteCode(code, name = '') {
               <ellipse cx="120" cy="43" rx="112" ry="35" fill="none" stroke="#00E676" stroke-width="4.5" />
               <text x="120" y="53" text-anchor="middle" fill="#00E676" font-family="Inter, -apple-system, sans-serif" font-size="30" font-weight="900" font-style="italic" letter-spacing="0.8">WINNIEFIT</text>
             </svg>
-            <div class="w-8 h-8 rounded-full border-2 border-[#30363D] border-t-[#00E676] animate-spin"></div>
+            <div style="width: 32px; height: 32px; border-radius: 50%; border: 3px solid #30363D; border-top-color: #00E676; animation: spinLoader 0.8s linear infinite;"></div>
             <div class="space-y-1">
               <div class="text-sm font-extrabold text-white">Подгружаем данные...</div>
               <div class="text-[11px] text-[#8B949E]">Синхронизация с базой</div>
